@@ -21,6 +21,7 @@ sast_sca_snyk:
     - npm install -g snyk
     - snyk auth $SNYK_TOKEN
     - snyk test --severity-threshold=medium
+    - snyk code test --all-projects
     - snyk monitor
   dependencies:
     - install
