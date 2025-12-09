@@ -1,0 +1,71 @@
+stages:
+  - install
+  - sast_sca
+  - docker
+  - deploy
+
+variables:
+  NODE_ENV: production
+  DOCKER_IMAGE: aliazmv/ci-cd-devsecops
+
+install:
+  stage: install
+  image: node:18
+  script:
+    - npm ci
+
+sast_sca_snyk:
+  stage: sast_sca
+  image: node:18
+  script:
+    - npm install -g snyk
+    - snyk auth $SNYK_TOKEN
+    - snyk test --severity-threshold=medium
+    - snyk monitor
+  dependencies:
+    - install
+
+docker_build_push:
+  stage: docker
+  image: docker:24.0.2
+  services:
+    - docker:24.0.2-dind
+  script:
+    - echo "$DOCKERHUB_PASSWORD" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+
+    # Commit SHA ilə build
+    - docker build -t $DOCKER_IMAGE:$CI_COMMIT_SHORT_SHA .
+
+    # LATEST tag əlavə et
+    - docker tag $DOCKER_IMAGE:$CI_COMMIT_SHORT_SHA $DOCKER_IMAGE:latest
+
+    # Hər iki tag-i push et
+    - docker push $DOCKER_IMAGE:$CI_COMMIT_SHORT_SHA
+    - docker push $DOCKER_IMAGE:latest
+
+
+deploy:
+  stage: deploy
+  image: node:18
+  before_script:
+    - apt-get update && apt-get install -y curl
+    - curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+    - install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
+    - mkdir -p ~/.kube
+    - echo "$KUBE_CONFIG_DATA" | tr -d '\n' | base64 -d > ~/.kube/config
+    - chmod 600 ~/.kube/config
+  script:
+    # Cluster-a qoşul
+    - kubectl config get-contexts
+    - kubectl config use-context "$(echo -n "$KUBE_CONTEXT" | tr -d '\r' | tr -d '\n')"
+    - kubectl get nodes
+
+    # Deployment və Service fayllarını apply et
+    - kubectl apply -f k8s/deployment.yaml
+    - kubectl apply -f k8s/service.yaml
+
+    # Status yoxla
+    - kubectl get pods -o wide
+    - kubectl get svc
+
+
