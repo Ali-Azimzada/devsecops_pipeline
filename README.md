@@ -1,13 +1,14 @@
-DevSecOps CI/CD Pipeline (Node.js + Snyk + Docker + Kubernetes)
+## DevSecOps CI/CD Pipeline
 
-This repository demonstrates a DevSecOps CI/CD pipeline implemented with GitLab CI.
+This repository demonstrates a simple **DevSecOps pipeline** built with GitLab CI.  
+The pipeline installs dependencies, performs security scanning, builds a Docker image, and deploys the application to a Kubernetes cluster.
 
-The pipeline automatically:
+Pipeline stages:
 
-Installs project dependencies
+- **Install** – installs Node.js dependencies using `npm ci`
+- **SAST & SCA** – runs security scans using **Snyk**
+- **Docker** – builds and pushes the Docker image to DockerHub
+- **Deploy** – deploys the application to Kubernetes using `kubectl`
 
-Performs SAST and SCA security scans
-
-Builds and pushes a Docker image
-
-Deploys the application to Kubernetes
+The Docker image is tagged with the commit SHA and also pushed with the `latest` tag.
+Deployment manifests are located in the `k8s/` directory.
